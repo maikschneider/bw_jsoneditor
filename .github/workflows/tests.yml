@@ -47,6 +47,9 @@ jobs:
       # Install dependencies
       - name: Install Composer dependencies
         uses: ramsey/composer-install@v2
+        env:
+          # TYPO3 v12 gets security fixes via ELTS only, so test against the last public 12.4 release
+          COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.typo3-version == '12.4' && '1' || '' }}
         with:
           composer-options: --with=typo3/cms-core:"^${{ matrix.typo3-version }}"
 
