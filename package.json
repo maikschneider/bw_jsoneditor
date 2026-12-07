@@ -3,11 +3,11 @@
 	"private": true,
 	"description": "JSON form editor for the TYPO3 backend",
 	"scripts": {
-		"build": "cp -r node_modules/vanilla-jsoneditor Resources/Public/JavaScript/"
+		"build": "test -d node_modules/vanilla-jsoneditor && rm -rf Resources/Public/JavaScript/vanilla-jsoneditor && cp -r node_modules/vanilla-jsoneditor Resources/Public/JavaScript/"
 	},
 	"author": "Maik Schneider",
 	"license": "GPL-2.0-or-later",
 	"dependencies": {
-		"vanilla-jsoneditor": "^1.1.2"
+		"vanilla-jsoneditor": "^3.13.1"
 	}
 }

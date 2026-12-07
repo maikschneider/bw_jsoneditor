@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Blueways\BwJsoneditorTest\Acceptance\Backend;
 
 use Blueways\BwJsoneditorTest\Acceptance\Support\AcceptanceTester;
+use Facebook\WebDriver\WebDriverKeys;
 
 final class JsonEditorCest
 {
@@ -48,12 +49,9 @@ final class JsonEditorCest
         $this->openEditorField($I);
         $I->waitForElementVisible(self::EDITOR_SELECTOR . ' .jse-main', 10);
 
-        $I->executeJS(
-            'const input = document.querySelector(\'input[name="data[tt_content][1][json]"]\');'
-            . 'input.value = \'{"foo":"bar"}\';'
-            . 'input.dispatchEvent(new Event("change", { bubbles: true }));'
-            . 'TYPO3.FormEngine && TYPO3.FormEngine.Validation && TYPO3.FormEngine.Validation.markFieldAsChanged(input);'
-        );
+        $I->pressKey(self::EDITOR_SELECTOR . ' .cm-content', [WebDriverKeys::CONTROL, 'a'], '{"foo":"bar"}');
+        // The editor propagates changes to the hidden input debounced
+        $I->waitForJS('return document.querySelector(' . json_encode(self::HIDDEN_INPUT_SELECTOR) . ').value === \'{"foo":"bar"}\';', 5);
 
         $I->scrollTo('button[name="_savedok"]');
         $I->click('button[name="_savedok"]');

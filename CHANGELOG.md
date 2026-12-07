@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Editor updated to vanilla-jsoneditor 3.13.1** (from 1.1.2). Text mode gets buttons to expand and collapse all code folds ([#16](https://github.com/maikschneider/bw_jsoneditor/issues/16)).
+
 ### Fixed
 
 - **JSON editor in inline records.** On TYPO3 12.4 and 13.4 the editor stayed empty in inline child records that were loaded after the edit form, e.g. when expanding a child or creating a new one ([#3](https://github.com/maikschneider/bw_jsoneditor/issues/3)).
