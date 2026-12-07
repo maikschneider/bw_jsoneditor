@@ -9,6 +9,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   tests:
     name: Tests (PHP ${{ matrix.php-version }}, TYPO3 ${{ matrix.typo3-version }})
@@ -20,7 +23,7 @@ jobs:
         php-version: [ "8.3" ]
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -46,7 +49,7 @@ jobs:
 
       # Install dependencies
       - name: Install Composer dependencies
-        uses: ramsey/composer-install@v2
+        uses: ramsey/composer-install@v4
         env:
           # TYPO3 v12 gets security fixes via ELTS only, so test against the last public 12.4 release
           COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.typo3-version == '12.4' && '1' || '' }}
@@ -59,7 +62,7 @@ jobs:
 
       # Run tests
       - name: Run acceptance tests
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           max_attempts: 3
           retry_on: error
@@ -76,7 +79,7 @@ jobs:
 
       # Report coverage
       - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@v5.5.2
+        uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./Tests/Acceptance/_output/coverage.xml
