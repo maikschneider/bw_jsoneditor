@@ -9,12 +9,15 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   sca:
     name: SCA
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -36,12 +39,14 @@ jobs:
 
       - uses: staabm/annotate-pull-request-from-checkstyle-action@v1
         name: Annotate PHP CS Fixer
+        if: ${{ !cancelled() && hashFiles('php-cs-fixer.xml') != '' }}
         with:
           files: php-cs-fixer.xml
           notices-as-warnings: true
 
       - uses: staabm/annotate-pull-request-from-checkstyle-action@v1
         name: Annotate PHPStan
+        if: ${{ !cancelled() && hashFiles('phpstan.xml') != '' }}
         with:
           files: phpstan.xml
           notices-as-warnings: true

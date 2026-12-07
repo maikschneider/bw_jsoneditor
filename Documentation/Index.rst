@@ -1,10 +1,10 @@
 JSON Form Editor
 ================
 
-Integrates the `svelte-jsoneditor <https://github.com/josdejong/jsoneditor>`__ into the TYPO3 Backend.
+Integrates the `svelte-jsoneditor <https://github.com/josdejong/svelte-jsoneditor>`__ into the TYPO3 Backend.
 
 .. image:: Images/Screenshot.png
-:alt: Screenshot
+    :alt: Screenshot
 
 Installation
 ------------

@@ -12,7 +12,7 @@
 
 </div>
 
-Integrates the [svelte-jsoneditor](https://github.com/josdejong/jsoneditor) into the TYPO3 Backend.
+Integrates the [svelte-jsoneditor](https://github.com/josdejong/svelte-jsoneditor) into the TYPO3 Backend.
 
 ![Screenshot](Documentation/Images/Screenshot.png)
 
@@ -75,7 +75,7 @@ fields:
 
 ## Configuration
 
-You can configure the JSON Editor with the [offical API](https://github.com/josdejong/svelte-jsoneditor?tab=readme-ov-file#api) by adding the
+You can configure the JSON Editor with the [official API](https://github.com/josdejong/svelte-jsoneditor?tab=readme-ov-file#api) by adding the
 settings to the options array:
 
 ```php

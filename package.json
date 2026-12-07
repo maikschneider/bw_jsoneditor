@@ -1,12 +1,12 @@
 {
 	"name": "bw-jsoneditor",
-	"version": "2.0.0",
+	"private": true,
 	"description": "JSON form editor for the TYPO3 backend",
 	"scripts": {
 		"build": "cp -r node_modules/vanilla-jsoneditor Resources/Public/JavaScript/"
 	},
 	"author": "Maik Schneider",
-	"license": "MIT",
+	"license": "GPL-2.0-or-later",
 	"dependencies": {
 		"vanilla-jsoneditor": "^1.1.2"
 	}

@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Fixed
+
+- **JSON editor in inline records.** On TYPO3 12.4 and 13.4 the editor stayed empty in inline child records that were loaded after the edit form, e.g. when expanding a child or creating a new one ([#3](https://github.com/maikschneider/bw_jsoneditor/issues/3)).
+
+## [2.1.1] - 2026-04-14
+
+### Fixed
+
+- **No example field in installations.** The example `tt_content` field used by the acceptance tests is no longer part of the release archive ([#7](https://github.com/maikschneider/bw_jsoneditor/pull/7)).
+
+## [2.1.0] - 2026-03-01
+
+### Added
+
+- **TYPO3 14 support** ([#6](https://github.com/maikschneider/bw_jsoneditor/pull/6)).
+
+## [2.0.0] - 2024-10-28
+
+### Added
+
+- **TYPO3 13 support** ([#2](https://github.com/maikschneider/bw_jsoneditor/pull/2)).
+
+### Changed
+
+- **New editor.** The extension uses [svelte-jsoneditor](https://github.com/josdejong/svelte-jsoneditor) instead of the previous jsoneditor.
+
+[Unreleased]: https://github.com/maikschneider/bw_jsoneditor/compare/2.1.1...HEAD
+[2.1.1]: https://github.com/maikschneider/bw_jsoneditor/compare/2.1.0...2.1.1
+[2.1.0]: https://github.com/maikschneider/bw_jsoneditor/compare/2.0.0...2.1.0
+[2.0.0]: https://github.com/maikschneider/bw_jsoneditor/compare/v1.1.0...2.0.0
