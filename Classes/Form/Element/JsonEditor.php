@@ -13,7 +13,6 @@ class JsonEditor extends AbstractFormElement
 {
     protected const DEFAULT_OPTIONS = [
         'mode' => 'text',
-        'modes' => ['text', 'tree', 'table'],
         'height' => 'auto',
     ];
 

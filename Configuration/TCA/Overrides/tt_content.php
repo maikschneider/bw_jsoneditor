@@ -11,6 +11,16 @@ declare(strict_types=1);
             'renderType' => 'jsonEditor',
         ],
     ],
+    'json_tree' => [
+        'label' => 'Example JSON in tree mode',
+        'config' => [
+            'type' => 'user',
+            'renderType' => 'jsonEditor',
+            'options' => [
+                'mode' => 'tree',
+            ],
+        ],
+    ],
     'json_children' => [
         'label' => 'Inline records with JSON',
         'config' => [
@@ -42,7 +52,7 @@ declare(strict_types=1);
 
 \TYPO3\CMS\Core\Utility\ExtensionManagementUtility::addToAllTCAtypes(
     'tt_content',
-    'json',
+    'json,json_tree',
     'textmedia',
     'after:bodytext'
 );

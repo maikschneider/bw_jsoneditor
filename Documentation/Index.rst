@@ -79,6 +79,8 @@ You can configure the JSON Editor with the `official API <https://github.com/jos
 
 The new option ``height`` controls the maximum height of the editor, it defaults to ``auto``. Setting a value in pixels will set a fixed height to the editor.
 
+All other options are passed to the editor as `properties <https://github.com/josdejong/svelte-jsoneditor?tab=readme-ov-file#properties>`__, e.g. ``mode`` (``text`` by default), ``readOnly``, ``mainMenuBar`` or ``indentation``. Callbacks can't be set in TCA; ``content`` and ``onChange`` are set by the extension.
+
 License
 -------
 

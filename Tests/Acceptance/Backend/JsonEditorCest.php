@@ -11,6 +11,7 @@ final class JsonEditorCest
 {
     private const EDITOR_SELECTOR = '[data-formengine-input-name="data[tt_content][1][json]"]';
     private const HIDDEN_INPUT_SELECTOR = 'input[type="hidden"][name="data[tt_content][1][json]"]';
+    private const TREE_EDITOR_SELECTOR = '[data-formengine-input-name="data[tt_content][1][json_tree]"]';
 
     public function _before(AcceptanceTester $I): void
     {
@@ -42,6 +43,21 @@ final class JsonEditorCest
     {
         $this->openEditorField($I);
         $I->waitForElementVisible(self::EDITOR_SELECTOR . ' .jse-main', 10);
+    }
+
+    public function canSeeTextModeByDefault(AcceptanceTester $I): void
+    {
+        $this->openEditorField($I);
+        $I->waitForElementVisible(self::EDITOR_SELECTOR . ' .jse-text-mode', 10);
+    }
+
+    public function canSetModeViaTcaOptions(AcceptanceTester $I): void
+    {
+        $I->updateInDatabase('tt_content', ['json_tree' => '{"hello":"world"}'], ['uid' => 1]);
+        $this->openEditorField($I);
+
+        $I->waitForElement(self::TREE_EDITOR_SELECTOR . ' .jse-tree-mode', 10);
+        $I->dontSeeElementInDOM(self::TREE_EDITOR_SELECTOR . ' .jse-text-mode');
     }
 
     public function canSaveJsonValueAndPersistToDatabase(AcceptanceTester $I): void

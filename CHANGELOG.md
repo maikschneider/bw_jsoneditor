@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **TCA `options` reach the editor.** Only `height` was used and the mode was always `text`; now every option except `height` is passed to the editor as a property, e.g. `'mode' => 'tree'`. Fields without options still open in text mode; fields that already set options get them applied after the update ([#17](https://github.com/maikschneider/bw_jsoneditor/issues/17)).
 - **JSON editor in inline records.** On TYPO3 12.4 and 13.4 the editor stayed empty in inline child records that were loaded after the edit form, e.g. when expanding a child or creating a new one ([#3](https://github.com/maikschneider/bw_jsoneditor/issues/3)).
 
 ## [2.1.1] - 2026-04-14

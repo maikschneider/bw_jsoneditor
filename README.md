@@ -87,6 +87,10 @@ $GLOBALS['TCA']['my_table']['columns']['my_field']['config']['options'] = [
 The new option `height` controls the maximum height of the editor, it defaults to `auto`. Setting a value in pixels will
 set a fixed height to the editor.
 
+All other options are passed to the editor as [properties](https://github.com/josdejong/svelte-jsoneditor?tab=readme-ov-file#properties), e.g. `mode`
+(`text` by default), `readOnly`, `mainMenuBar` or `indentation`. Callbacks can't be set in TCA; `content` and `onChange` are set by the
+extension.
+
 ## Development
 
 The editor is a copy of the [vanilla-jsoneditor](https://www.npmjs.com/package/vanilla-jsoneditor) package. To update it, raise the version in `package.json` and run:
