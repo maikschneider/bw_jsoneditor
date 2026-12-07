@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-07
+
 ### Changed
 
 - **Editor updated to vanilla-jsoneditor 3.13.1** (from 1.1.2). Text mode gets buttons to expand and collapse all code folds ([#16](https://github.com/maikschneider/bw_jsoneditor/issues/16)).
+- **Package metadata.** The extension declares its dependency on `typo3/cms-backend` in `composer.json` and `ext_emconf.php`, and `package.json` is marked private and no longer part of the Composer archive ([#14](https://github.com/maikschneider/bw_jsoneditor/issues/14)).
 
 ### Fixed
 
@@ -38,7 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **New editor.** The extension uses [svelte-jsoneditor](https://github.com/josdejong/svelte-jsoneditor) instead of the previous jsoneditor.
 
-[Unreleased]: https://github.com/maikschneider/bw_jsoneditor/compare/2.1.1...HEAD
+[Unreleased]: https://github.com/maikschneider/bw_jsoneditor/compare/2.2.0...HEAD
+[2.2.0]: https://github.com/maikschneider/bw_jsoneditor/compare/2.1.1...2.2.0
 [2.1.1]: https://github.com/maikschneider/bw_jsoneditor/compare/2.1.0...2.1.1
 [2.1.0]: https://github.com/maikschneider/bw_jsoneditor/compare/2.0.0...2.1.0
 [2.0.0]: https://github.com/maikschneider/bw_jsoneditor/compare/v1.1.0...2.0.0
