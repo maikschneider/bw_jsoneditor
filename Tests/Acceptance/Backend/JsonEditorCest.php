@@ -60,6 +60,21 @@ final class JsonEditorCest
         $I->dontSeeElementInDOM(self::TREE_EDITOR_SELECTOR . ' .jse-text-mode');
     }
 
+    public function canSaveFalsyRootValueInTreeMode(AcceptanceTester $I): void
+    {
+        $I->updateInDatabase('tt_content', ['json_tree' => '1'], ['uid' => 1]);
+        $this->openEditorField($I);
+        $I->waitForElement(self::TREE_EDITOR_SELECTOR . ' .jse-tree-mode .jse-value', 10);
+        $I->executeJS('document.querySelector(' . json_encode(self::TREE_EDITOR_SELECTOR) . ').scrollIntoView({block: "center"});');
+
+        // A real click is intercepted by the backend layout, so start editing via DOM events
+        $I->executeJS('const value = document.querySelector(' . json_encode(self::TREE_EDITOR_SELECTOR . ' .jse-value') . '); value.dispatchEvent(new MouseEvent("mousedown", {bubbles: true})); value.dispatchEvent(new MouseEvent("dblclick", {bubbles: true}));');
+        $I->waitForElement(self::TREE_EDITOR_SELECTOR . ' .jse-editable-div', 5);
+        $I->pressKey(self::TREE_EDITOR_SELECTOR . ' .jse-editable-div', [WebDriverKeys::CONTROL, 'a'], '0', WebDriverKeys::ENTER);
+
+        $I->waitForJS('return document.querySelector(\'input[type="hidden"][name="data[tt_content][1][json_tree]"]\').value === \'0\';', 5);
+    }
+
     public function canSaveJsonValueAndPersistToDatabase(AcceptanceTester $I): void
     {
         $this->openEditorField($I);

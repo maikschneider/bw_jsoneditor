@@ -33,10 +33,7 @@ export default class JsonEditor {
             return
           }
 
-          let newValue = updatedContent.text
-          if (updatedContent.json) {
-            newValue = JSON.stringify(updatedContent.json)
-          }
+          const newValue = 'json' in updatedContent ? JSON.stringify(updatedContent.json) : updatedContent.text
 
           formGroup.classList.remove('has-error')
           hiddenInput.value = newValue
