@@ -11,11 +11,11 @@ additional_fqdns: []
 webimage_extra_packages: [php8.3-pcov, libxml2-utils]
 database:
   type: mariadb
-  version: "10.4"
+  version: "10.11"
 omit_containers: [ddev-ssh-agent]
 use_dns_when_possible: true
 composer_version: "2"
-nodejs_version: "16"
+nodejs_version: "24"
 web_environment: []
 
 # Key features of ddev's config.yaml:
