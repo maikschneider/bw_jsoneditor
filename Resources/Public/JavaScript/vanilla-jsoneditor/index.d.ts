@@ -1,4 +1,6 @@
-import { SvelteComponent, SvelteComponentTyped } from 'svelte';
+import * as svelte from 'svelte';
+import { SvelteComponent, Component, mount } from 'svelte';
+import * as immutable_json_patch from 'immutable-json-patch';
 import { JSONPath, JSONPatchDocument } from 'immutable-json-patch';
 import { IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { Action } from 'svelte/action';
@@ -175,6 +177,10 @@ interface TextSelection {
     main: number;
 }
 type JSONEditorSelection = JSONSelection | TextSelection;
+interface ScrollToOptions {
+    scrollToWhenVisible?: boolean;
+    element?: Element;
+}
 type ClipboardValues = Array<{
     key: string;
     value: unknown;
@@ -300,6 +306,8 @@ interface OnChangeStatus {
 type OnChange = ((content: Content, previousContent: Content, status: OnChangeStatus) => void) | undefined;
 type OnJSONSelect = (selection: JSONSelection) => void;
 type OnSelect = (selection: JSONEditorSelection | undefined) => void;
+type OnUndo = (item: HistoryItem | undefined) => void;
+type OnRedo = (item: HistoryItem | undefined) => void;
 type OnPatch = (operations: JSONPatchDocument, afterPatch?: AfterPatchCallback) => JSONPatchResult;
 type OnChangeText = (updatedText: string, afterPatch?: AfterPatchCallback) => void;
 type OnSort = (params: {
@@ -356,6 +364,7 @@ interface SearchResultItem {
     end: number;
 }
 interface ExtendedSearchResultItem extends SearchResultItem {
+    resultIndex: number;
     active: boolean;
 }
 type EscapeValue = (value: unknown) => string;
@@ -389,7 +398,8 @@ interface RenderedItem {
     path: JSONPath;
     height: number;
 }
-interface HistoryItem {
+interface TreeHistoryItem {
+    type: 'tree';
     undo: {
         patch: JSONPatchDocument | undefined;
         json: unknown | undefined;
@@ -408,6 +418,42 @@ interface HistoryItem {
         sortedColumn: SortedColumn | undefined;
         textIsRepaired: boolean;
     };
+}
+type TextChanges = Array<number | [number, ...string[]]>;
+interface TextHistoryItem {
+    type: 'text';
+    undo: {
+        changes: TextChanges;
+        selection: TextSelection;
+    };
+    redo: {
+        changes: TextChanges;
+        selection: TextSelection;
+    };
+}
+interface ModeHistoryItem {
+    type: 'mode';
+    undo: {
+        mode: Mode;
+        selection: undefined;
+    };
+    redo: {
+        mode: Mode;
+        selection: undefined;
+    };
+}
+type HistoryItem = TreeHistoryItem | TextHistoryItem | ModeHistoryItem;
+interface HistoryInstance<T> {
+    get: () => History<T>;
+}
+interface History<T> {
+    canUndo: boolean;
+    canRedo: boolean;
+    items: () => T[];
+    add: (item: T) => void;
+    clear: () => void;
+    undo: () => T | undefined;
+    redo: () => T | undefined;
 }
 type ConvertType = 'value' | 'object' | 'array';
 type InsertType = ConvertType | 'structure';
@@ -436,9 +482,12 @@ interface AbsolutePopupContext {
 }
 interface JSONEditorPropsOptional {
     content?: Content;
+    selection?: JSONEditorSelection;
     readOnly?: boolean;
+    ariaLabel?: string;
     indentation?: number | string;
     tabSize?: number;
+    truncateTextSize?: number;
     mode?: Mode;
     mainMenuBar?: boolean;
     navigationBar?: boolean;
@@ -451,6 +500,7 @@ interface JSONEditorPropsOptional {
     validator?: Validator | undefined;
     validationParser?: JSONParser;
     pathParser?: JSONPathParser;
+    maxDocumentSizeTextMode?: number;
     queryLanguages?: QueryLanguage[];
     queryLanguageId?: string;
     onChangeQueryLanguage?: OnChangeQueryLanguage;
@@ -472,12 +522,14 @@ interface JSONEditorModalProps {
     readOnly: boolean;
     indentation: number | string;
     tabSize: number;
+    truncateTextSize: number;
     mainMenuBar: boolean;
     navigationBar: boolean;
     statusBar: boolean;
     askToFormat: boolean;
     escapeControlCharacters: boolean;
     escapeUnicodeCharacters: boolean;
+    maxDocumentSizeTextMode: number;
     flattenColumns: boolean;
     parser: JSONParser;
     validator: Validator | undefined;
@@ -494,6 +546,7 @@ interface JSONEditorModalProps {
 interface JSONEditorContext {
     mode: Mode;
     readOnly: boolean;
+    truncateTextSize: number;
     parser: JSONParser;
     normalization: ValueNormalization;
     getJson: () => unknown | undefined;
@@ -520,14 +573,15 @@ interface TreeModeContext extends JSONEditorContext {
     onDrag: (event: MouseEvent) => void;
     onDragEnd: () => void;
 }
-interface RenderValueProps {
+interface RenderValueProps extends Record<string, unknown> {
     path: JSONPath;
     value: unknown;
     mode: Mode;
+    truncateTextSize: number;
     readOnly: boolean;
     enforceString: boolean;
     selection: JSONSelection | undefined;
-    searchResultItems: SearchResultItem[] | undefined;
+    searchResultItems: ExtendedSearchResultItem[] | undefined;
     isEditing: boolean;
     parser: JSONParser;
     normalization: ValueNormalization;
@@ -551,8 +605,8 @@ interface DraggingState {
 }
 type RenderValueComponentDescription = SvelteComponentRenderer | SvelteActionRenderer;
 interface SvelteComponentRenderer {
-    component: typeof SvelteComponent<RenderValuePropsOptional>;
-    props: Record<string, unknown>;
+    component: typeof SvelteComponent<RenderValuePropsOptional> | Component<RenderValueProps>;
+    props: RenderValueProps;
 }
 interface SvelteActionRenderer {
     action: Action<HTMLElement, Record<string, unknown>>;
@@ -580,6 +634,7 @@ interface TransformModalProps extends TransformModalCallback {
     json: unknown;
     rootPath: JSONPath;
     indentation: number | string;
+    truncateTextSize: number;
     escapeControlCharacters: boolean;
     escapeUnicodeCharacters: boolean;
     parser: JSONParser;
@@ -637,210 +692,225 @@ type JSONSchema = Record<string, unknown>;
 type JSONSchemaDefinitions = Record<string, JSONSchema>;
 type JSONSchemaEnum = Array<unknown>;
 
-declare const __propDef$6: {
-    props: {
-        content?: Content;
-        selection?: JSONEditorSelection | undefined;
-        readOnly?: boolean;
-        indentation?: number | string;
-        tabSize?: number;
-        mode?: Mode;
-        mainMenuBar?: boolean;
-        navigationBar?: boolean;
-        statusBar?: boolean;
-        askToFormat?: boolean;
-        escapeControlCharacters?: boolean;
-        escapeUnicodeCharacters?: boolean;
-        flattenColumns?: boolean;
-        parser?: JSONParser;
-        validator?: Validator | undefined;
-        validationParser?: JSONParser;
-        pathParser?: JSONPathParser;
-        queryLanguages?: QueryLanguage[];
-        queryLanguageId?: string;
-        onChangeQueryLanguage?: OnChangeQueryLanguage;
-        onChange?: OnChange | undefined;
-        onSelect?: OnSelect | undefined;
-        onRenderValue?: OnRenderValue;
-        onClassName?: OnClassName;
-        onRenderMenu?: OnRenderMenu;
-        onRenderContextMenu?: OnRenderContextMenu;
-        onChangeMode?: OnChangeMode;
-        onError?: OnError;
-        onFocus?: OnFocus;
-        onBlur?: OnBlur;
-        get?: () => Content;
-        set?: (newContent: Content) => Promise<void>;
-        update?: (updatedContent: Content) => Promise<void>;
-        patch?: (operations: JSONPatchDocument) => Promise<JSONPatchResult>;
-        select?: (newSelection: JSONEditorSelection | undefined) => Promise<void>;
-        expand?: (path: JSONPath, callback?: OnExpand) => Promise<void>;
-        collapse?: (path: JSONPath, recursive?: boolean) => Promise<void>;
-        transform?: (options: TransformModalOptions) => void;
-        validate?: () => ContentErrors | undefined;
-        acceptAutoRepair?: () => Promise<Content>;
-        scrollTo?: (path: JSONPath) => Promise<void>;
-        findElement?: (path: JSONPath) => Element | undefined;
-        focus?: () => Promise<void>;
-        refresh?: () => Promise<void>;
-        updateProps?: (props: JSONEditorPropsOptional) => Promise<void>;
-        destroy?: () => Promise<void>;
+interface $$__sveltets_2_IsomorphicComponent$5<Props extends Record<string, any> = any, Events extends Record<string, any> = any, Slots extends Record<string, any> = any, Exports = {}, Bindings = string> {
+    new (options: svelte.ComponentConstructorOptions<Props>): svelte.SvelteComponent<Props, Events, Slots> & {
+        $$bindings?: Bindings;
+    } & Exports;
+    (internal: unknown, props: Props & {
+        $$events?: Events;
+        $$slots?: Slots;
+    }): Exports & {
+        $set?: any;
+        $on?: any;
     };
-    events: {
-        [evt: string]: CustomEvent<any>;
-    };
-    slots: {};
-};
-type JsonEditorProps = typeof __propDef$6.props;
-type JsonEditorEvents = typeof __propDef$6.events;
-type JsonEditorSlots = typeof __propDef$6.slots;
-declare class JsonEditor extends SvelteComponentTyped<JsonEditorProps, JsonEditorEvents, JsonEditorSlots> {
-    get get(): () => Content;
-    get set(): (newContent: Content) => Promise<void>;
-    get update(): (updatedContent: Content) => Promise<void>;
-    get patch(): (operations: JSONPatchDocument) => Promise<JSONPatchResult>;
-    get select(): (newSelection: JSONEditorSelection | undefined) => Promise<void>;
-    get expand(): (path: JSONPath, callback?: OnExpand) => Promise<void>;
-    get collapse(): (path: JSONPath, recursive?: boolean) => Promise<void>;
-    get transform(): (options: TransformModalOptions) => void;
-    get validate(): () => ContentErrors | undefined;
-    get acceptAutoRepair(): () => Promise<Content>;
-    get scrollTo(): (path: JSONPath) => Promise<void>;
-    get findElement(): (path: JSONPath) => Element | undefined;
-    get focus(): () => Promise<void>;
-    get refresh(): () => Promise<void>;
-    get updateProps(): (props: JSONEditorPropsOptional) => Promise<void>;
-    get destroy(): () => Promise<void>;
+    z_$$bindings?: Bindings;
 }
+declare const JSONEditor$1: $$__sveltets_2_IsomorphicComponent$5<{
+    content?: Content;
+    selection?: JSONEditorSelection | undefined;
+    readOnly?: boolean;
+    indentation?: number | string;
+    tabSize?: number;
+    truncateTextSize?: number;
+    mode?: Mode;
+    ariaLabel?: string;
+    mainMenuBar?: boolean;
+    navigationBar?: boolean;
+    statusBar?: boolean;
+    askToFormat?: boolean;
+    escapeControlCharacters?: boolean;
+    escapeUnicodeCharacters?: boolean;
+    maxDocumentSizeTextMode?: number;
+    flattenColumns?: boolean;
+    parser?: JSONParser;
+    validator?: Validator | undefined;
+    validationParser?: JSONParser;
+    pathParser?: JSONPathParser;
+    queryLanguages?: QueryLanguage[];
+    queryLanguageId?: string;
+    onChangeQueryLanguage?: OnChangeQueryLanguage;
+    onChange?: OnChange | undefined;
+    onSelect?: OnSelect | undefined;
+    onRenderValue?: OnRenderValue;
+    onClassName?: OnClassName;
+    onRenderMenu?: OnRenderMenu;
+    onRenderContextMenu?: OnRenderContextMenu;
+    onChangeMode?: OnChangeMode;
+    onError?: OnError;
+    onFocus?: OnFocus;
+    onBlur?: OnBlur;
+    get?: () => Content;
+    set?: (newContent: Content) => void;
+    update?: (updatedContent: Content) => void;
+    patch?: (operations: JSONPatchDocument) => JSONPatchResult;
+    select?: (newSelection: JSONEditorSelection | undefined) => void;
+    expand?: (path: JSONPath, callback?: OnExpand) => void;
+    collapse?: (path: JSONPath, recursive?: boolean) => void;
+    transform?: (options?: TransformModalOptions) => void;
+    validate?: () => ContentErrors | undefined;
+    acceptAutoRepair?: () => Content;
+    scrollTo?: (path: JSONPath) => Promise<void>;
+    findElement?: (path: JSONPath) => Element | undefined;
+    focus?: () => void;
+    refresh?: () => Promise<void>;
+    updateProps?: (props: JSONEditorPropsOptional) => void;
+    destroy?: () => Promise<void>;
+}, {
+    [evt: string]: CustomEvent<any>;
+}, {}, {
+    get: () => Content;
+    set: (newContent: Content) => void;
+    update: (updatedContent: Content) => void;
+    patch: (operations: JSONPatchDocument) => JSONPatchResult;
+    select: (newSelection: JSONEditorSelection | undefined) => void;
+    expand: (path: JSONPath, callback?: OnExpand) => void;
+    collapse: (path: JSONPath, recursive?: boolean) => void;
+    transform: (options?: TransformModalOptions) => void;
+    validate: () => ContentErrors | undefined;
+    acceptAutoRepair: () => Content;
+    scrollTo: (path: JSONPath) => Promise<void>;
+    findElement: (path: JSONPath) => Element | undefined;
+    focus: () => void;
+    refresh: () => Promise<void>;
+    updateProps: (props: JSONEditorPropsOptional) => void;
+    destroy: () => Promise<void>;
+}, string>;
+type JSONEditor$1 = InstanceType<typeof JSONEditor$1>;
 
-declare const __propDef$5: {
-    props: {
-        path: JSONPath;
+interface $$__sveltets_2_IsomorphicComponent$4<Props extends Record<string, any> = any, Events extends Record<string, any> = any, Slots extends Record<string, any> = any, Exports = {}, Bindings = string> {
+    new (options: svelte.ComponentConstructorOptions<Props>): svelte.SvelteComponent<Props, Events, Slots> & {
+        $$bindings?: Bindings;
+    } & Exports;
+    (internal: unknown, props: Props & {
+        $$events?: Events;
+        $$slots?: Slots;
+    }): Exports & {
+        $set?: any;
+        $on?: any;
+    };
+    z_$$bindings?: Bindings;
+}
+declare const BooleanToggle: $$__sveltets_2_IsomorphicComponent$4<{
+    path: JSONPath;
+    value: unknown;
+    readOnly: boolean;
+    onPatch: OnPatch;
+    focus: () => void;
+}, {
+    [evt: string]: CustomEvent<any>;
+}, {}, {}, string>;
+type BooleanToggle = InstanceType<typeof BooleanToggle>;
+
+interface $$__sveltets_2_IsomorphicComponent$3<Props extends Record<string, any> = any, Events extends Record<string, any> = any, Slots extends Record<string, any> = any, Exports = {}, Bindings = string> {
+    new (options: svelte.ComponentConstructorOptions<Props>): svelte.SvelteComponent<Props, Events, Slots> & {
+        $$bindings?: Bindings;
+    } & Exports;
+    (internal: unknown, props: Props & {
+        $$events?: Events;
+        $$slots?: Slots;
+    }): Exports & {
+        $set?: any;
+        $on?: any;
+    };
+    z_$$bindings?: Bindings;
+}
+declare const ColorPicker: $$__sveltets_2_IsomorphicComponent$3<{
+    path: JSONPath;
+    value: string;
+    readOnly: boolean;
+    onPatch: OnPatch;
+    focus: () => void;
+}, {
+    [evt: string]: CustomEvent<any>;
+}, {}, {}, string>;
+type ColorPicker = InstanceType<typeof ColorPicker>;
+
+interface $$__sveltets_2_IsomorphicComponent$2<Props extends Record<string, any> = any, Events extends Record<string, any> = any, Slots extends Record<string, any> = any, Exports = {}, Bindings = string> {
+    new (options: svelte.ComponentConstructorOptions<Props>): svelte.SvelteComponent<Props, Events, Slots> & {
+        $$bindings?: Bindings;
+    } & Exports;
+    (internal: unknown, props: Props & {
+        $$events?: Events;
+        $$slots?: Slots;
+    }): Exports & {
+        $set?: any;
+        $on?: any;
+    };
+    z_$$bindings?: Bindings;
+}
+declare const EditableValue: $$__sveltets_2_IsomorphicComponent$2<{
+    path: JSONPath;
+    value: unknown;
+    selection: JSONSelection | undefined;
+    mode: Mode;
+    parser: JSONParser;
+    normalization: ValueNormalization;
+    enforceString: boolean;
+    onPatch: OnPatch;
+    onPasteJson: OnPasteJson;
+    onSelect: OnJSONSelect;
+    onFind: OnFind;
+    focus: () => void;
+    findNextInside: FindNextInside;
+}, {
+    [evt: string]: CustomEvent<any>;
+}, {}, {}, string>;
+type EditableValue = InstanceType<typeof EditableValue>;
+
+interface $$__sveltets_2_IsomorphicComponent$1<Props extends Record<string, any> = any, Events extends Record<string, any> = any, Slots extends Record<string, any> = any, Exports = {}, Bindings = string> {
+    new (options: svelte.ComponentConstructorOptions<Props>): svelte.SvelteComponent<Props, Events, Slots> & {
+        $$bindings?: Bindings;
+    } & Exports;
+    (internal: unknown, props: Props & {
+        $$events?: Events;
+        $$slots?: Slots;
+    }): Exports & {
+        $set?: any;
+        $on?: any;
+    };
+    z_$$bindings?: Bindings;
+}
+declare const EnumValue: $$__sveltets_2_IsomorphicComponent$1<{
+    path: JSONPath;
+    value: unknown;
+    mode: Mode;
+    parser: JSONParser;
+    readOnly: boolean;
+    selection: JSONSelection | undefined;
+    onPatch: OnPatch;
+    options: Array<{
         value: unknown;
-        readOnly: boolean;
-        onPatch: OnPatch;
-        focus: () => void;
-    };
-    events: {
-        [evt: string]: CustomEvent<any>;
-    };
-    slots: {};
-};
-type BooleanToggleProps = typeof __propDef$5.props;
-type BooleanToggleEvents = typeof __propDef$5.events;
-type BooleanToggleSlots = typeof __propDef$5.slots;
-declare class BooleanToggle extends SvelteComponentTyped<BooleanToggleProps, BooleanToggleEvents, BooleanToggleSlots> {
-}
+        text: string;
+    }>;
+}, {
+    [evt: string]: CustomEvent<any>;
+}, {}, {}, string>;
+type EnumValue = InstanceType<typeof EnumValue>;
 
-declare const __propDef$4: {
-    props: {
-        path: JSONPath;
-        value: string;
-        readOnly: boolean;
-        onPatch: OnPatch;
-        focus: () => void;
-    };
-    events: {
-        [evt: string]: CustomEvent<any>;
-    };
-    slots: {};
-};
-type ColorPickerProps = typeof __propDef$4.props;
-type ColorPickerEvents = typeof __propDef$4.events;
-type ColorPickerSlots = typeof __propDef$4.slots;
-declare class ColorPicker extends SvelteComponentTyped<ColorPickerProps, ColorPickerEvents, ColorPickerSlots> {
-}
+declare const ReadonlyValue: svelte.Component<RenderValueProps, {}, "">;
+type ReadonlyValue = ReturnType<typeof ReadonlyValue>;
 
-declare const __propDef$3: {
-    props: {
-        path: JSONPath;
-        value: unknown;
-        selection: JSONSelection | undefined;
-        mode: Mode;
-        parser: JSONParser;
-        normalization: ValueNormalization;
-        enforceString: boolean;
-        onPatch: OnPatch;
-        onPasteJson: OnPasteJson;
-        onSelect: OnJSONSelect;
-        onFind: OnFind;
-        focus: () => void;
-        findNextInside: FindNextInside;
+interface $$__sveltets_2_IsomorphicComponent<Props extends Record<string, any> = any, Events extends Record<string, any> = any, Slots extends Record<string, any> = any, Exports = {}, Bindings = string> {
+    new (options: svelte.ComponentConstructorOptions<Props>): svelte.SvelteComponent<Props, Events, Slots> & {
+        $$bindings?: Bindings;
+    } & Exports;
+    (internal: unknown, props: Props & {
+        $$events?: Events;
+        $$slots?: Slots;
+    }): Exports & {
+        $set?: any;
+        $on?: any;
     };
-    events: {
-        [evt: string]: CustomEvent<any>;
-    };
-    slots: {};
-};
-type EditableValueProps = typeof __propDef$3.props;
-type EditableValueEvents = typeof __propDef$3.events;
-type EditableValueSlots = typeof __propDef$3.slots;
-declare class EditableValue extends SvelteComponentTyped<EditableValueProps, EditableValueEvents, EditableValueSlots> {
+    z_$$bindings?: Bindings;
 }
+declare const TimestampTag: $$__sveltets_2_IsomorphicComponent<{
+    value: number;
+}, {
+    [evt: string]: CustomEvent<any>;
+}, {}, {}, string>;
+type TimestampTag = InstanceType<typeof TimestampTag>;
 
-declare const __propDef$2: {
-    props: {
-        path: JSONPath;
-        value: unknown;
-        mode: Mode;
-        parser: JSONParser;
-        readOnly: boolean;
-        selection: JSONSelection | undefined;
-        onPatch: OnPatch;
-        options: Array<{
-            value: unknown;
-            text: string;
-        }>;
-    };
-    events: {
-        [evt: string]: CustomEvent<any>;
-    };
-    slots: {};
-};
-type EnumValueProps = typeof __propDef$2.props;
-type EnumValueEvents = typeof __propDef$2.events;
-type EnumValueSlots = typeof __propDef$2.slots;
-declare class EnumValue extends SvelteComponentTyped<EnumValueProps, EnumValueEvents, EnumValueSlots> {
-}
-
-declare const __propDef$1: {
-    props: {
-        path: JSONPath;
-        value: unknown;
-        mode: Mode;
-        readOnly: boolean;
-        normalization: ValueNormalization;
-        parser: JSONParser;
-        onSelect: OnJSONSelect;
-        searchResultItems: ExtendedSearchResultItem[] | undefined;
-    };
-    events: {
-        [evt: string]: CustomEvent<any>;
-    };
-    slots: {};
-};
-type ReadonlyValueProps = typeof __propDef$1.props;
-type ReadonlyValueEvents = typeof __propDef$1.events;
-type ReadonlyValueSlots = typeof __propDef$1.slots;
-declare class ReadonlyValue extends SvelteComponentTyped<ReadonlyValueProps, ReadonlyValueEvents, ReadonlyValueSlots> {
-}
-
-declare const __propDef: {
-    props: {
-        value: number;
-    };
-    events: {
-        [evt: string]: CustomEvent<any>;
-    };
-    slots: {};
-};
-type TimestampTagProps = typeof __propDef.props;
-type TimestampTagEvents = typeof __propDef.events;
-type TimestampTagSlots = typeof __propDef.slots;
-declare class TimestampTag extends SvelteComponentTyped<TimestampTagProps, TimestampTagEvents, TimestampTagSlots> {
-}
-
-declare function renderValue({ path, value, mode, readOnly, selection, enforceString, searchResultItems, isEditing, parser, normalization, onPatch, onPasteJson, onSelect, onFind, findNextInside, focus }: RenderValueProps): RenderValueComponentDescription[];
+declare function renderValue(props: RenderValueProps): RenderValueComponentDescription[];
 
 /**
  * Search the JSON schema for enums defined at given props.path. If found,
@@ -878,28 +948,56 @@ interface KeyComboEvent {
 declare function keyComboFromEvent(event: KeyComboEvent, separator?: string, isMac?: typeof isMacDevice): string;
 
 interface AjvValidatorOptions {
+    /**
+     * The JSON schema to validate (required).
+     */
     schema: JSONSchema;
+    /**
+     * An object containing JSON Schema definitions which can be referenced using $ref.
+     */
     schemaDefinitions?: JSONSchemaDefinitions;
+    /**
+     * Optional extra options for Ajv.
+     */
     ajvOptions?: Options;
+    /**
+     * An optional callback function allowing to apply additional configuration on the provided Ajv instance, or return
+     * your own Ajv instance and ignore the provided one.
+     */
     onCreateAjv?: (ajv: Ajv) => Ajv | void;
+    /**
+     * The severity of the validation error.
+     *
+     * @default ValidationSeverity.warning
+     */
+    errorSeverity?: ValidationSeverity;
 }
 /**
  * Create a JSON Schema validator powered by Ajv.
- * @param options
- * @property schema
- *                    The JSON schema to validate (required).
- * @property [schemaDefinitions=undefined]
- *                    An object containing JSON Schema definitions
- *                    which can be referenced using $ref
- * @property [ajvOptions=undefined]
- *                    Optional extra options for Ajv
- * @property [onCreateAjv=undefined]
- *                    An optional callback function allowing to apply additional
- *                    configuration on the provided Ajv instance, or return
- *                    your own Ajv instance and ignore the provided one.
- * @return Returns a validation function
  */
 declare function createAjvValidator(options: AjvValidatorOptions): Validator;
+/**
+ * Create a JSON Schema validator powered by Ajv.
+ *
+ * Same as `createAjvValidator`, but allows for remote schema resolution through `ajvOptions`'s `loadSchema(uri)`
+ * function.
+ *
+ * Note that `ajvOptions.loadSchema` *must* be set, or Ajv throws an error on initialization!
+ *
+ * ### Example
+ *
+ *     const validate = await createAjvValidatorAsync({
+ *       schema: {
+ *         $ref: '/schema.json'
+ *       },
+ *       ajvOptions: {
+ *         loadSchema(uri) {
+ *           return fetch(uri).then((res) => res.json())
+ *         }
+ *       }
+ *     })
+ */
+declare function createAjvValidatorAsync(options: AjvValidatorOptions): Promise<Validator>;
 
 declare const jsonQueryLanguage: QueryLanguage;
 
@@ -928,7 +1026,7 @@ declare function isJSONContent(content: unknown): content is JSONContent;
  */
 declare function toTextContent(content: Content, indentation?: number | string | undefined, parser?: JSONParser): TextContent;
 /**
- * Convert Content into TextContent if it is JSONContent, else leave it as is
+ * Convert Content into JSONContent if it is TextContent, else leave it as is
  * @throws {SyntaxError} Will throw a parse error when the text contents does not contain valid JSON
  */
 declare function toJSONContent(content: Content, parser?: JSONParser): JSONContent;
@@ -1076,19 +1174,91 @@ declare function isArrayRecursiveState(state: RecursiveState | undefined): state
 declare function isValueRecursiveState(state: RecursiveState | undefined): state is ValueRecursiveState;
 declare function isExpandableState(state: RecursiveState | undefined): state is ObjectRecursiveState | ArrayRecursiveState;
 declare function hasSearchResults(state: SearchResults | undefined): state is WithSearchResults;
+declare function isTreeHistoryItem(historyItem: HistoryItem | undefined): historyItem is TreeHistoryItem;
+declare function isTextHistoryItem(historyItem: HistoryItem | undefined): historyItem is TextHistoryItem;
+declare function isModeHistoryItem(historyItem: HistoryItem | undefined): historyItem is ModeHistoryItem;
 
 interface CreateJSONEditorProps {
     target: HTMLDivElement;
     props: JSONEditorPropsOptional;
 }
-declare function createJSONEditor({ target, props }: CreateJSONEditorProps): JsonEditor;
+
+declare function createJSONEditor({ target, props }: Parameters<typeof mount>[1]): JSONEditor$1;
 /**
- * The constructor "new JSONEditor(...)" is deprecated. Please use "createJSONEditor(...)" instead.
- * @constructor
- * @deprecated
+ * @deprecated The constructor "new JSONEditor(...)" is deprecated. Please use "createJSONEditor(...)" instead.
  */
-declare function JSONEditor({ target, props }: CreateJSONEditorProps): JsonEditor;
+declare function JSONEditor({ target, props }: CreateJSONEditorProps): svelte.SvelteComponent<{
+    content?: Content;
+    selection?: JSONEditorSelection | undefined;
+    readOnly?: boolean;
+    indentation?: number | string;
+    tabSize?: number;
+    truncateTextSize?: number;
+    mode?: Mode;
+    ariaLabel?: string;
+    mainMenuBar?: boolean;
+    navigationBar?: boolean;
+    statusBar?: boolean;
+    askToFormat?: boolean;
+    escapeControlCharacters?: boolean;
+    escapeUnicodeCharacters?: boolean;
+    maxDocumentSizeTextMode?: number;
+    flattenColumns?: boolean;
+    parser?: JSONParser;
+    validator?: Validator | undefined;
+    validationParser?: JSONParser;
+    pathParser?: JSONPathParser;
+    queryLanguages?: QueryLanguage[];
+    queryLanguageId?: string;
+    onChangeQueryLanguage?: OnChangeQueryLanguage;
+    onChange?: OnChange | undefined;
+    onSelect?: OnSelect | undefined;
+    onRenderValue?: OnRenderValue;
+    onClassName?: OnClassName;
+    onRenderMenu?: OnRenderMenu;
+    onRenderContextMenu?: OnRenderContextMenu;
+    onChangeMode?: OnChangeMode;
+    onError?: OnError;
+    onFocus?: OnFocus;
+    onBlur?: OnBlur;
+    get?: () => Content;
+    set?: (newContent: Content) => void;
+    update?: (updatedContent: Content) => void;
+    patch?: (operations: immutable_json_patch.JSONPatchDocument) => JSONPatchResult;
+    select?: (newSelection: JSONEditorSelection | undefined) => void;
+    expand?: (path: immutable_json_patch.JSONPath, callback?: OnExpand) => void;
+    collapse?: (path: immutable_json_patch.JSONPath, recursive?: boolean) => void;
+    transform?: (options?: TransformModalOptions) => void;
+    validate?: () => ContentErrors | undefined;
+    acceptAutoRepair?: () => Content;
+    scrollTo?: (path: immutable_json_patch.JSONPath) => Promise<void>;
+    findElement?: (path: immutable_json_patch.JSONPath) => Element | undefined;
+    focus?: () => void;
+    refresh?: () => Promise<void>;
+    updateProps?: (props: JSONEditorPropsOptional) => void;
+    destroy?: () => Promise<void>;
+}, {
+    [evt: string]: CustomEvent<any>;
+}, {}> & {
+    $$bindings?: string | undefined;
+} & {
+    get: () => Content;
+    set: (newContent: Content) => void;
+    update: (updatedContent: Content) => void;
+    patch: (operations: immutable_json_patch.JSONPatchDocument) => JSONPatchResult;
+    select: (newSelection: JSONEditorSelection | undefined) => void;
+    expand: (path: immutable_json_patch.JSONPath, callback?: OnExpand) => void;
+    collapse: (path: immutable_json_patch.JSONPath, recursive?: boolean) => void;
+    transform: (options?: TransformModalOptions) => void;
+    validate: () => ContentErrors | undefined;
+    acceptAutoRepair: () => Content;
+    scrollTo: (path: immutable_json_patch.JSONPath) => Promise<void>;
+    findElement: (path: immutable_json_patch.JSONPath) => Element | undefined;
+    focus: () => void;
+    refresh: () => Promise<void>;
+    updateProps: (props: JSONEditorPropsOptional) => void;
+    destroy: () => Promise<void>;
+};
 
-export type { JsonEditor, CreateJSONEditorProps }
-
-export { type AbsolutePopupContext, type AbsolutePopupOptions, type AfterPatchCallback, type AfterSelection, type AjvValidatorOptions, type ArrayDocumentState, type ArrayRecursiveState, type ArraySearchResults, type ArrayValidationErrors, BooleanToggle, type CaretPosition, CaretType, type ClipboardValues, ColorPicker, type Content, type ContentErrors, type ContentParseError, type ContentValidationErrors, type ContextMenuColumn, type ContextMenuItem, type ContextMenuRow, type ConvertType, type DocumentState, type DragInsideAction, type DragInsideProps, type DraggingState, type EditKeySelection, type EditValueSelection, EditableValue, EnumValue, type EscapeValue, type ExtendedSearchResultItem, type FindNextInside, type HistoryItem, type InsertType, type InsideSelection, type JSONContent, JSONEditor, type JSONEditorContext, type JSONEditorModalCallback, type JSONEditorModalProps, type JSONEditorPropsOptional, type JSONEditorSelection, type JSONParser, type JSONPatchResult, type JSONPathParser, type JSONRepairModalProps, type JSONSchema, type JSONSchemaDefinitions, type JSONSchemaEnum, type JSONSelection, type KeySelection, type MenuButton, type MenuDropDownButton, type MenuItem, type MenuLabel, type MenuSeparator, type MenuSpace, type MessageAction, Mode, type MultiSelection, type NestedValidationError, type NumberOption, type ObjectDocumentState, type ObjectRecursiveState, type ObjectSearchResults, type ObjectValidationErrors, type OnBlur, type OnChange, type OnChangeMode, type OnChangeQueryLanguage, type OnChangeStatus, type OnChangeText, type OnClassName, type OnContextMenu, type OnError, type OnExpand, type OnFind, type OnFocus, type OnJSONEditorModal, type OnJSONSelect, type OnPaste, type OnPasteJson, type OnPatch, type OnRenderContextMenu, type OnRenderContextMenuInternal, type OnRenderMenu, type OnRenderMenuInternal, type OnRenderValue, type OnSelect, type OnSort, type OnSortModal, type OnTransformModal, type ParseError, type PastedJson, type PathOption, type PopupEntry, type QueryLanguage, type QueryLanguageOptions, ReadonlyValue, type RecursiveState, type RecursiveStateFactory, type RenderContextMenuContext, type RenderMenuContext, type RenderValueComponentDescription, type RenderValueProps, type RenderValuePropsOptional, type RenderedItem, type RichValidationError, SearchField, type SearchOptions, type SearchResultDetails, type SearchResultItem, type SearchResults, type Section, SelectionType, SortDirection, type SortModalCallback, type SortedColumn, type SvelteActionRenderer, type SvelteComponentRenderer, type TableCellIndex, type TextContent, type TextLocation, type TextSelection, TimestampTag, type TransformModalCallback, type TransformModalOptions, type TransformModalProps, type TreeModeContext, type UnescapeValue, UpdateSelectionAfterChange, type ValidationError, type ValidationErrors, ValidationSeverity, type Validator, type ValueDocumentState, type ValueNormalization, type ValueRecursiveState, type ValueSearchResults, type ValueSelection, type ValueValidationErrors, type VisibleSection, type WithSearchResults, createAfterSelection, createAjvValidator, createEditKeySelection, createEditValueSelection, createInsideSelection, createJSONEditor, createKeySelection, createMultiSelection, createValueSelection, estimateSerializedSize, expandAll, expandMinimal, expandNone, expandSelf, getAnchorPath, getEndPath, getFocusPath, getSelectionPaths, getStartPath, getValueClass, hasSearchResults, isAfterSelection, isArrayRecursiveState, isBoolean, isColor, isContent, isContentParseError, isContentValidationErrors, isContextMenuColumn, isContextMenuRow, isEditingSelection, isEqualParser, isExpandableState, isInsideSelection, isJSONContent, isKeySelection, isLargeContent, isMenuButton, isMenuDropDownButton, isMenuLabel, isMenuSeparator, isMenuSpace, isMultiSelection, isNestedValidationError, isObject, isObjectOrArray, isObjectRecursiveState, isSvelteActionRenderer, isSvelteComponentRenderer, isTextContent, isTimestamp, isUrl, isValidationError, isValueRecursiveState, isValueSelection, javascriptQueryLanguage, jmespathQueryLanguage, jsonQueryLanguage, jsonpathQueryLanguage, keyComboFromEvent, lodashQueryLanguage, onEscape, parseJSONPath, renderJSONSchemaEnum, renderValue, resizeObserver, stringConvert, stringifyJSONPath, toJSONContent, toTextContent, valueType };
+export { BooleanToggle, CaretType, ColorPicker, EditableValue, EnumValue, JSONEditor, JSONEditor$1 as JsonEditor, Mode, ReadonlyValue, SearchField, SelectionType, SortDirection, TimestampTag, UpdateSelectionAfterChange, ValidationSeverity, createAfterSelection, createAjvValidator, createAjvValidatorAsync, createEditKeySelection, createEditValueSelection, createInsideSelection, createJSONEditor, createKeySelection, createMultiSelection, createValueSelection, estimateSerializedSize, expandAll, expandMinimal, expandNone, expandSelf, getAnchorPath, getEndPath, getFocusPath, getSelectionPaths, getStartPath, getValueClass, hasSearchResults, isAfterSelection, isArrayRecursiveState, isBoolean, isColor, isContent, isContentParseError, isContentValidationErrors, isContextMenuColumn, isContextMenuRow, isEditingSelection, isEqualParser, isExpandableState, isInsideSelection, isJSONContent, isKeySelection, isLargeContent, isMenuButton, isMenuDropDownButton, isMenuLabel, isMenuSeparator, isMenuSpace, isModeHistoryItem, isMultiSelection, isNestedValidationError, isObject, isObjectOrArray, isObjectRecursiveState, isSvelteActionRenderer, isSvelteComponentRenderer, isTextContent, isTextHistoryItem, isTimestamp, isTreeHistoryItem, isUrl, isValidationError, isValueRecursiveState, isValueSelection, javascriptQueryLanguage, jmespathQueryLanguage, jsonQueryLanguage, jsonpathQueryLanguage, keyComboFromEvent, lodashQueryLanguage, onEscape, parseJSONPath, renderJSONSchemaEnum, renderValue, resizeObserver, stringConvert, stringifyJSONPath, toJSONContent, toTextContent, valueType };
+export type { AbsolutePopupContext, AbsolutePopupOptions, AfterPatchCallback, AfterSelection, AjvValidatorOptions, ArrayDocumentState, ArrayRecursiveState, ArraySearchResults, ArrayValidationErrors, CaretPosition, ClipboardValues, Content, ContentErrors, ContentParseError, ContentValidationErrors, ContextMenuColumn, ContextMenuItem, ContextMenuRow, ConvertType, CreateJSONEditorProps, DocumentState, DragInsideAction, DragInsideProps, DraggingState, EditKeySelection, EditValueSelection, EscapeValue, ExtendedSearchResultItem, FindNextInside, History, HistoryInstance, HistoryItem, InsertType, InsideSelection, JSONContent, JSONEditorContext, JSONEditorModalCallback, JSONEditorModalProps, JSONEditorPropsOptional, JSONEditorSelection, JSONParser, JSONPatchResult, JSONPathParser, JSONRepairModalProps, JSONSchema, JSONSchemaDefinitions, JSONSchemaEnum, JSONSelection, KeySelection, MenuButton, MenuDropDownButton, MenuItem, MenuLabel, MenuSeparator, MenuSpace, MessageAction, ModeHistoryItem, MultiSelection, NestedValidationError, NumberOption, ObjectDocumentState, ObjectRecursiveState, ObjectSearchResults, ObjectValidationErrors, OnBlur, OnChange, OnChangeMode, OnChangeQueryLanguage, OnChangeStatus, OnChangeText, OnClassName, OnContextMenu, OnError, OnExpand, OnFind, OnFocus, OnJSONEditorModal, OnJSONSelect, OnPaste, OnPasteJson, OnPatch, OnRedo, OnRenderContextMenu, OnRenderContextMenuInternal, OnRenderMenu, OnRenderMenuInternal, OnRenderValue, OnSelect, OnSort, OnSortModal, OnTransformModal, OnUndo, ParseError, PastedJson, PathOption, PopupEntry, QueryLanguage, QueryLanguageOptions, RecursiveState, RecursiveStateFactory, RenderContextMenuContext, RenderMenuContext, RenderValueComponentDescription, RenderValueProps, RenderValuePropsOptional, RenderedItem, RichValidationError, ScrollToOptions, SearchOptions, SearchResultDetails, SearchResultItem, SearchResults, Section, SortModalCallback, SortedColumn, SvelteActionRenderer, SvelteComponentRenderer, TableCellIndex, TextChanges, TextContent, TextHistoryItem, TextLocation, TextSelection, TransformModalCallback, TransformModalOptions, TransformModalProps, TreeHistoryItem, TreeModeContext, UnescapeValue, ValidationError, ValidationErrors, Validator, ValueDocumentState, ValueNormalization, ValueRecursiveState, ValueSearchResults, ValueSelection, ValueValidationErrors, VisibleSection, WithSearchResults };

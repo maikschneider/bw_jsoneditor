@@ -87,6 +87,15 @@ $GLOBALS['TCA']['my_table']['columns']['my_field']['config']['options'] = [
 The new option `height` controls the maximum height of the editor, it defaults to `auto`. Setting a value in pixels will
 set a fixed height to the editor.
 
+## Development
+
+The editor is a copy of the [vanilla-jsoneditor](https://www.npmjs.com/package/vanilla-jsoneditor) package. To update it, raise the version in `package.json` and run:
+
+```bash
+ddev npm install
+ddev npm run build
+```
+
 ## License
 
 This project is licensed under [GNU General Public License 2.0 (or later)](LICENSE.md).
