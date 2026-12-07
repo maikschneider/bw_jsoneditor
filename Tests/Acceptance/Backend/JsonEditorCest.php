@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Blueways\BwJsoneditorTest\Acceptance\Backend;
 
 use Blueways\BwJsoneditorTest\Acceptance\Support\AcceptanceTester;
+use Facebook\WebDriver\Remote\RemoteWebDriver;
 use Facebook\WebDriver\WebDriverKeys;
 
 final class JsonEditorCest
@@ -73,6 +74,22 @@ final class JsonEditorCest
         $I->pressKey(self::TREE_EDITOR_SELECTOR . ' .jse-editable-div', [WebDriverKeys::CONTROL, 'a'], '0', WebDriverKeys::ENTER);
 
         $I->waitForJS('return document.querySelector(\'input[type="hidden"][name="data[tt_content][1][json_tree]"]\').value === \'0\';', 5);
+    }
+
+    public function canClearRootInTreeMode(AcceptanceTester $I): void
+    {
+        $I->updateInDatabase('tt_content', ['json_tree' => '{"hello":"world"}'], ['uid' => 1]);
+        $this->openEditorField($I);
+        $I->waitForElement(self::TREE_EDITOR_SELECTOR . ' .jse-tree-mode .jse-value', 10);
+        $I->executeJS('document.querySelector(' . json_encode(self::TREE_EDITOR_SELECTOR) . ').scrollIntoView({block: "center"});');
+
+        // A real click is intercepted by the backend layout, so focus the tree via DOM events and type into the active element
+        $I->executeJS('document.querySelector(' . json_encode(self::TREE_EDITOR_SELECTOR . ' .jse-value') . ').dispatchEvent(new MouseEvent("mousedown", {bubbles: true}));');
+        $I->executeInSelenium(static function (RemoteWebDriver $webDriver): void {
+            $webDriver->getKeyboard()->sendKeys([WebDriverKeys::CONTROL, 'a'])->releaseKey(WebDriverKeys::CONTROL)->sendKeys(WebDriverKeys::DELETE);
+        });
+
+        $I->waitForJS('return document.querySelector(\'input[type="hidden"][name="data[tt_content][1][json_tree]"]\').value === \'\';', 5);
     }
 
     public function canSaveJsonValueAndPersistToDatabase(AcceptanceTester $I): void
