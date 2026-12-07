@@ -18,11 +18,14 @@ export default class JsonEditor {
       text: hiddenInput.value,
     }
 
+    // height only sizes the container, everything else is a svelte-jsoneditor property
+    const {height, ...editorOptions} = options
+
     createJSONEditor({
       target: element,
       props: {
+        ...editorOptions,
         content,
-        mode: 'text',
         onChange: (updatedContent, previousContent, {contentErrors, patchResult}) => {
 
           if (contentErrors) {
@@ -30,10 +33,7 @@ export default class JsonEditor {
             return
           }
 
-          let newValue = updatedContent.text
-          if (updatedContent.json) {
-            newValue = JSON.stringify(updatedContent.json)
-          }
+          const newValue = updatedContent.json !== undefined ? JSON.stringify(updatedContent.json) : updatedContent.text
 
           formGroup.classList.remove('has-error')
           hiddenInput.value = newValue
