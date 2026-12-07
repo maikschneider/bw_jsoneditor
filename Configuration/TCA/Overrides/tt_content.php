@@ -11,11 +11,46 @@ declare(strict_types=1);
             'renderType' => 'jsonEditor',
         ],
     ],
+    'json_children' => [
+        'label' => 'Inline records with JSON',
+        'config' => [
+            'type' => 'inline',
+            'foreign_table' => 'tt_content',
+            'foreign_field' => 'json_parent',
+            'overrideChildTca' => [
+                'columns' => [
+                    'CType' => [
+                        'config' => [
+                            'default' => 'textmedia',
+                        ],
+                    ],
+                ],
+                'types' => [
+                    'textmedia' => [
+                        'showitem' => 'CType,header,json',
+                    ],
+                ],
+            ],
+        ],
+    ],
+    'json_parent' => [
+        'config' => [
+            'type' => 'passthrough',
+        ],
+    ],
 ]);
 
 \TYPO3\CMS\Core\Utility\ExtensionManagementUtility::addToAllTCAtypes(
     'tt_content',
     'json',
     'textmedia',
+    'after:bodytext'
+);
+
+// The inline parent must not render a JSON editor itself, so the child editors are only loaded via AJAX
+\TYPO3\CMS\Core\Utility\ExtensionManagementUtility::addToAllTCAtypes(
+    'tt_content',
+    'json_children',
+    'text',
     'after:bodytext'
 );
