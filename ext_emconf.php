@@ -8,10 +8,11 @@ $EM_CONF[$_EXTKEY] = [
     'author_email' => 'maik.schneider@xima.de',
     'author_company' => 'XIMA Media GmbH',
     'state' => 'stable',
-    'version' => '2.1.0',
+    'version' => '2.1.1',
     'constraints' => [
         'depends' => [
             'typo3' => '12.4.0-14.3.99',
+            'backend' => '12.4.0-14.3.99',
         ],
         'conflicts' => [],
         'suggests' => [],

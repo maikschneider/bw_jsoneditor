@@ -14,7 +14,13 @@
 			"role": "Developer"
 		}
 	],
+	"support": {
+		"issues": "https://github.com/maikschneider/bw_jsoneditor/issues",
+		"source": "https://github.com/maikschneider/bw_jsoneditor",
+		"docs": "https://docs.typo3.org/p/blueways/bw-jsoneditor/main/en-us/"
+	},
 	"require": {
+		"typo3/cms-backend": "^12.4 || ^13.4 || ^14.1",
 		"typo3/cms-core": "^12.4 || ^13.4 || ^14.1"
 	},
 	"require-dev": {
