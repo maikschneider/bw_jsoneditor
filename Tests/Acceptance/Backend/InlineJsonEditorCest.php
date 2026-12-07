@@ -61,7 +61,7 @@ final class InlineJsonEditorCest
     {
         $contentSelector = $editorSelector . ' .cm-content';
         $I->waitForElement($contentSelector, 10);
-        $this->clickCentered($I, $contentSelector);
+        // Send the keys without clicking: an expanding inline record still moves the editor and intercepts clicks
         $I->pressKey($contentSelector, [WebDriverKeys::CONTROL, 'a'], $value);
         // The editor propagates changes to the hidden input debounced
         $I->waitForJS(
