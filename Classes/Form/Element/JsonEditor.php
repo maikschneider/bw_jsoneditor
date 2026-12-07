@@ -17,12 +17,18 @@ class JsonEditor extends AbstractFormElement
         'height' => 'auto',
     ];
 
+    /**
+     * @var array<string, array<string, mixed>>
+     */
     protected $defaultFieldInformation = [
         'tcaDescription' => [
             'renderType' => 'tcaDescription',
         ],
     ];
 
+    /**
+     * @return array<string, mixed>
+     */
     public function render(): array
     {
         $parameterArray = $this->data['parameterArray'];
